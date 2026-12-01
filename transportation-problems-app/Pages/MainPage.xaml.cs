@@ -2,6 +2,7 @@
 using DocumentFormat.OpenXml.Spreadsheet;
 using Microsoft.Win32;
 using System;
+using System.Data;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -397,7 +398,91 @@ namespace transportation_problems_app.Pages
                 }
             }
         }
+        private void ImportFromExcel(string filePath)
+        {
+            using (var workbook = new XLWorkbook(filePath))
+            {
+                var worksheet = workbook.Worksheet(1);
+                var range = worksheet.RangeUsed();
+                if (range == null) return;
 
+                int totalExcelRows = range.RowCount();
+                int totalExcelCols = range.ColumnCount();
+
+                // Вычисляем размерность задачи:
+                // Вычитаем 2 строки двухэтажной шапки и 1 строку "Потребности"
+                int newRows = totalExcelRows - 3;
+                // Вычитаем 1 столбец "Пункты поставки" и 1 столбец "Запасы"
+                int newCols = totalExcelCols - 2;
+
+                // Проверка на корректность таблицы и ваши ограничения (от 1 до 10)
+                if (newRows < 1 || newCols < 1)
+                {
+                    MessageBox.Show("Таблица в файле имеет неверный формат.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (newRows > 10 || newCols > 10)
+                {
+                    MessageBox.Show("Размер таблицы превышает максимально допустимый (10x10).", "Ограничение", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                string[,] importedCells = new string[newRows, newCols];
+                string[] importedSupplies = new string[newRows];
+                string[] importedDemands = new string[newCols];
+
+                // 1. Считываем тарифы и запасы (в Excel они начинаются с 3-й строки)
+                for (int i = 0; i < newRows; i++)
+                {
+                    int excelRow = i + 3;
+
+                    // Запасы лежат в последнем столбце
+                    importedSupplies[i] = range.Cell(excelRow, totalExcelCols).GetValue<string>().Trim();
+
+                    // Тарифы лежат со 2-го по предпоследний столбец
+                    for (int j = 0; j < newCols; j++)
+                    {
+                        int excelCol = j + 2;
+                        importedCells[i, j] = range.Cell(excelRow, excelCol).GetValue<string>().Trim();
+                    }
+                }
+
+                // 2. Считываем потребности (лежат в самой последней строке Excel)
+                for (int j = 0; j < newCols; j++)
+                {
+                    int excelCol = j + 2;
+                    importedDemands[j] = range.Cell(totalExcelRows, excelCol).GetValue<string>().Trim();
+                }
+
+                // 3. Перестраиваем вашу матрицу под новые размеры и заполняем поля
+                _rows = newRows;
+                _cols = newCols;
+                BuildMatrix();
+                LoadData(importedCells, importedSupplies, importedDemands);
+            }
+        }
+
+        private void ImportExcelBtn_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFileDialog openFileDialog = new OpenFileDialog()
+            {
+                Title = "Выберите Excel файл с транспортной задачей",
+                Filter = "Файлы Excel (*.xlsx;*.xls;*.xlsm)|*.xlsx;*.xls;*.xlsm|Все файлы (*.*)|*.*",
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            };
+
+            if (openFileDialog.ShowDialog() == true)
+            {
+                try
+                {
+                    ImportFromExcel(openFileDialog.FileName);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Ошибка при чтении файла: {ex.Message}", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
 
         private void ClearBtn_Click(object sender, RoutedEventArgs e)
         {

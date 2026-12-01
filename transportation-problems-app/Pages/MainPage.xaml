@@ -39,6 +39,7 @@
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,15,0,0">
             <Button x:Name="ClearBtn" Content="Очистить" Width="100" Height="30" Margin="0,0,10,0" Click="ClearBtn_Click"/>
+            <Button x:Name="ImportExcelBtn" Content="Загрузить файл" Width="100" Height="30" Margin="0,0,10,0" Click="ImportExcelBtn_Click"/>
             <Button x:Name="SolveBtn" Content="Решить" Width="100" Height="30" Click="SolveBtn_Click"/>
         </StackPanel>
     </Grid>
